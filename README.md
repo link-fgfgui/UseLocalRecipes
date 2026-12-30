@@ -5,6 +5,8 @@
 [![Platform](https://img.shields.io/badge/Platform-Fabric%20%7C%20NeoForge-blue)](#)
 
 > **English description is placed first, followed by Chinese (中文说明见下文).**
+>
+> **开发计划与实机测试 / Development plan and in-game tests:** [docs/NEXT_PLAN.md](docs/NEXT_PLAN.md)
 
 ---
 

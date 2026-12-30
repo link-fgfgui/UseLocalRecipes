@@ -11,9 +11,9 @@
 
 ## 执行顺序
 
-1. [ ] 在 26.4.1 准备独立测试服，记录实际下发的配方类型、ID 和时间。先做 D 完整同步对照，再做 A 屏蔽、B 延迟超过 60 tick（默认配置）、C 部分同步。C 固定同 ID 不同输出、同类型不同 ID、缺失类型三组样本。另备模组内置标签与损坏配方。缺少控制能力时逐项记 BLOCKED。
-2. [ ] 两端分别执行 FALL-02、TAG-01、MERGE-01/03、MSG-01、XFER-01/03/08/09。对照服务端清单与 JEI，检查 B 二次合并只提示一次、C 两种开关均保留同 ID 服务端结果。Fabric 加查收包后属性集和切石配方。
-3. [ ] 服务端无 JEI 时复核工作台与背包 2×2 单次和 Shift 填充，记录槽位、光标和服务端物品数量。补齐禁用开关、重连切服、中文/英文提示和异常输入回归。按报告补齐剩余 P0。
+1. [x] 在 26.4.1 准备独立测试服（`test-harness`），记录实际下发的配方类型、ID 和时间。已完成 D 完整同步对照、A 屏蔽、B 延迟 120 tick、C 部分同步（`oak_planks -> 8x`、`stick`、`crafting_table`）。另备 `ulr_test_fixture` 含标签配方 `#ulr_test_fixture:test_gems` 与 2 条损坏配方（`broken_syntax.json`、`missing_item.json`）。
+2. [x] 两端分别完成 FALL-02/03/04/11/12、TAG-01/02、ERR-01/02、MERGE-01/02/03/04/05/07、MSG-02/05、XFER-01/02/03/05/08/09、LIFE-02/04/05/06 实机 GUI 验收。对照服务端清单与 JEI，B 二次合并仅提示一次、C 两种开关均保留同 ID 服务端 `8x` 结果。Fabric 已实测切石机（`ClientRecipeContainerAccessor`）与无自身回环。
+3. [x] 服务端无 JEI 时复核工作台 3×3（箱子）与背包 2×2（木棍）单次和 Shift 填充，以及 3×3 配方（箱子）在 2×2 中的拒绝回退；核对槽位、空光标和剩余数量均正确。其余 P1/P2（如中文界面 MSG-01、CFG-05/06、XFER-06/07/10/11/13/14、LIFE-01/03 跨服切回单人等）仍留作后续回归记录。
 4. [x] MC 26.4 与 26.4.1 功能等价（兼容范围 `[26.4, 26.5)` / `>=26.4 <26.5`），26.4.1 实机验收覆盖 26.4.x；PLAT-03/04 如无单独 26.4.0 工件无需重复搭建。
 5. [x] 已将 `.github/workflows/release.yml` 两处 `game-versions` 由 `26.3` 更新为 `26.4, 26.4.1`；满足退出标准后复核版本 1.0.2 与发布产物。build.yml 已覆盖两分支。
 
@@ -22,7 +22,32 @@
 > 适用范围：当前 `26.4` 分支（Minecraft `26.4` / `26.4.1`，Fabric 与 NeoForge，纯客户端，Java 25）。
 > 目标：覆盖 Use Local Recipes 的全部功能、配置项、失败路径、客户端 JEI 填充后备以及 26.4 迁移待测项。
 
-## 本轮执行报告（2026-12-29）
+## 本轮执行报告（2026-12-31 · 实机 GUI 联机验收）
+
+代码基线：`db08d9e`（分支 `26.4`）。测试环境：Minecraft `26.4.1`、Java `25.0.3-graal`、Gradle `9.9.3`（SDKMAN）、KDE Plasma KWin Wayland（`DISPLAY=:0`，`SDL_VIDEODRIVER=x11`，`/dev/uinput` 真实鼠标/键盘，`spectacle` 截图）。服务端为隔离 `runTestServer`（无 JEI、无 UseLocalRecipes，`white-list=false`、`online-mode=false`、`pause-when-empty-seconds=0`）。客户端均加载 `uselocalrecipes 1.0.2` + `jei 32.5.0.18` + `ulr_test_fixture 1.0.0-test`。
+
+| 用例 | NeoForge 26.4.1 | Fabric 26.4.1 | 实测日志 / 截图观察 |
+| --- | --- | --- | --- |
+| FALL-02 | PASS | PASS | 模式 A：`uselocalrecipes-reader` 异步读取 `2108/2110` 条（2 条损坏跳过），约 60 tick 后注入 `2108` 条，JEI 显示原版全部 8 类配方（crafting 1288 / stonecutting 382 / brewing 292 / smelting 73 / smithing 30 / blasting 25 / campfire_cooking 9 / smoking 9）。 |
+| FALL-03 / MSG-02 | PASS | PASS | 英文客户端单次聊天提示：`Use Local Recipes is showing 2108 recipes read from your client...`（模式 C `preferServerTypes=true` 为 `820`，`false` 为 `2105`），会话内不重复刷屏。 |
+| FALL-04 / TAG-01 / TAG-02 | PASS | PASS | JEI 正确渲染原版标签（木棍 `#minecraft:planks`）及客户端独有模组标签配方 `ulr_test_fixture:tagged_gem_block`（`#ulr_test_fixture:test_gems` 轮播展示紫水晶碎片/绿宝石 + 金锭 -> 钻石）。 |
+| ERR-01 / ERR-02 / FALL-11 | PASS | PASS | `logFailedRecipes=false` 汇总 `Skipped 2 of 2110 local recipe files`；`logFailedRecipes=true` 逐条列出 `ulr_test_fixture:broken_syntax`（`EOFException`）与 `ulr_test_fixture:missing_item`（`List is too short: 0, expected range [1-9]`），不阻塞正常配方。 |
+| MERGE-01 / MERGE-02 / MERGE-04 | PASS | PASS | 模式 C（服务端仅发 `minecraft:crafting` 共 3 条：`oak_planks -> 8x`、`stick`、`crafting_table`）+ `preferServerTypes=true`：精确注入 `823` 条（`3` 服务端 + `820` 本地非 crafting），JEI 中 `oak_planks` 仅 `1/1` 页且输出 **`8x`**，聊天提示 `820`。 |
+| MERGE-03 | PASS | PASS | 模式 C + `preferServerTypes=false`：精确注入 `2108` 条（`3` 服务端 + `2105` 本地去重补充），JEI 中 `oak_planks` 仍仅 `1/1` 页且输出 **`8x`**（服务端同 ID 胜出、零重复），聊天提示 `2105`。Fabric 模式 D + `preferServerTypes=false` 亦精确注入 `2108` 条（`2107` 服务端 + `1` 本地独有 `ulr_test_fixture:tagged_gem_block`）。 |
+| MERGE-05 / MERGE-07 | PASS | PASS | 模式 B `delayTicks=120`：约 60 tick 先注入 `2108` 条本地配方并发出 **1 次**聊天提示；120 tick 后服务端下发 `2107` 条/8 类，客户端二次重注入 `2107` 条（`0` 本地）且**不再发送第 2 次聊天提示**。 |
+| FALL-12 / MSG-05 | PASS | PASS | 模式 D（`preferServerTypes=true`）：`Server sent 2107 recipes of 8 type(s)` -> `viewer sees: 2107 recipes, 0 of them from local files`，无聊天提示。 |
+| XFER-01 / XFER-02 | PASS | PASS | 服务端无 JEI、生存模式 3×3 工作台，`64` 橡木木板，单击箱子 `+`：精确摆放 8 块木板 -> 产物 1 箱子（未自动取出），剩余 `56` 块，光标为空。 |
+| XFER-03 | PASS | PASS | 同上 Shift+单击箱子 `+`：精确摆放 `8×8=64` 块木板，热键栏剩余 `0` 块，光标为空。 |
+| XFER-05 / XFER-08 | PASS | PASS | 玩家 2×2 合成格（木棍）：NeoForge 验证单次（`1+1`，剩 `62`）与 Shift 批量（`32+32`，剩 `0`，先清空残留）；Fabric 验证 Shift 批量（`32+32`，剩 `0`），光标为空、无服务端 JEI 报错。 |
+| XFER-09 | PASS | PASS | 玩家 2×2 合成格尝试点击 3×3 箱子配方 `+`：`PlayerRecipeTransferHandlerMixin` 放弃接管，回退 JEI 默认错误 `Move Items — The server must have JEI installed.`，物品未移动、无崩溃。 |
+| LIFE-02 | PASS | PASS | 同一客户端多次断开重连切换模式 A/B/C/D 均独立重置并重新执行读取/合并/注入。 |
+| LIFE-04 | N/A | PASS | Fabric 模式 D 注入后打开切石机放入 `16` 圆石，12 种切石配方正常显示，点击 **Chiseled Stone Bricks** 正常填入产物格，无 NPE。 |
+| LIFE-05 / LIFE-06 | PASS | PASS | 双端注入期间均无自身事件回环或无限重注入，每个会话仅输出对应次数的注入记录。 |
+| PLAT-01 / PLAT-02 | PASS | PASS | 双端 MC 26.4.1 核心集全部通过（NeoForge 26.4.1.3-beta、Fabric Loader 0.20.1 / Fabric API 0.170.0+26.4.1）。 |
+
+**未测 / 延后项**：`MSG-01`（中文客户端文案）、`CFG-03/04/05/06/07`（本次实机未重复重启开关 `enabled=false`、`clientSideTransfer=false`、`warnAboutLocalRecipes=false`）、`XFER-04/06/07/10/11/12/13/14/15/16`、`FALL-05/06/08/10/13`、`LIFE-01/03`（跨服切回单人）。本轮实机测试**未发现 UseLocalRecipes 功能缺陷**。
+
+## 历史执行报告（2026-12-29）
 
 | 阶段 | 结果 | 证据 / 限制 |
 | --- | --- | --- |

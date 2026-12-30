@@ -67,7 +67,7 @@ jobs:
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           name: Use Local Recipes ${{ github.ref_name }}
           version-type: release
-          game-versions: 26.3
+          game-versions: 26.4, 26.4.1
           changelog: ${{ github.event.head_commit.message }}
           loaders: fabric
           environment: client
@@ -80,7 +80,7 @@ jobs:
           curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
           name: Use Local Recipes ${{ github.ref_name }}
           version-type: release
-          game-versions: 26.3
+          game-versions: 26.4, 26.4.1
           changelog: ${{ github.event.head_commit.message }}
           loaders: neoforge
           environment: client

@@ -28,6 +28,18 @@ dependencies {
     // with the official mappings, which is what both loaders compile against since 26.x, so the same jar can
     // be put on the compile classpath of the common project.
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+configurations {
+    testCompileClasspath.extendsFrom(compileClasspath)
+    testRuntimeClasspath.extendsFrom(compileClasspath, runtimeClasspath)
+}
+
+tasks.named('test', Test).configure {
+    useJUnitPlatform()
 }
 
 configurations {

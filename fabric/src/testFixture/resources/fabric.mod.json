@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "ulr_test_fixture",
+  "version": "1.0.0-test",
+  "name": "ULR Test Client Fixture",
+  "description": "Test-only client data fixture containing a tagged custom recipe and intentionally broken recipes (never shipped).",
+  "license": "MIT",
+  "environment": "client",
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": ">=26.4 <26.5"
+  }
+}

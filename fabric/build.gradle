@@ -15,6 +15,43 @@ dependencies {
     localRuntime "mezz.jei:jei-${minecraft_version}-fabric:${jei_version}"
 }
 
+sourceSets {
+    testServer {
+        java.srcDirs = ['src/testServer/java', '../test-harness/server-common/java']
+        resources.srcDirs = ['src/testServer/resources']
+    }
+    testFixture {
+        resources.srcDirs = ['src/testFixture/resources', '../test-harness/client-fixture/resources']
+    }
+}
+
+configurations {
+    testServerCompileClasspath.extendsFrom(compileClasspath)
+    testServerRuntimeClasspath {
+        extendsFrom(runtimeClasspath)
+        // Test server must NOT load JEI so XFER-* (no JEI on server) and recipe sync modes A/B/C/D are isolated.
+        exclude group: 'mezz.jei'
+    }
+}
+
+tasks.register('testServerModJar', Jar) {
+    group = 'verification'
+    description = 'Builds the standalone test-only Fabric server recipe-sync controller mod jar (never shipped).'
+    from(sourceSets.testServer.output)
+    archiveBaseName.set('ulr-test-server-fabric')
+    archiveVersion.set('')
+    destinationDirectory.set(layout.buildDirectory.dir('test-mods'))
+}
+
+tasks.register('testClientFixtureJar', Jar) {
+    group = 'verification'
+    description = 'Builds the standalone test-only Fabric client fixture mod jar (never shipped).'
+    from(sourceSets.testFixture.output)
+    archiveBaseName.set('ulr-test-fixture-fabric')
+    archiveVersion.set('')
+    destinationDirectory.set(layout.buildDirectory.dir('test-mods'))
+}
+
 loom {
     def aw = project(':common').file("src/main/resources/${mod_id}.accesswidener")
     if (aw.exists()) {
@@ -33,6 +70,34 @@ loom {
             ideConfigGenerated(true)
             runDir('runs/server')
         }
+        testServer {
+            server()
+            setConfigName('Fabric Test Server')
+            ideConfigGenerated(false)
+            runDir('runs/test-server')
+            source(sourceSets.testServer)
+            programArg('--nogui')
+            if (System.getProperty('ulrtest.mode') != null) {
+                vmArg("-Dulrtest.mode=${System.getProperty('ulrtest.mode')}")
+            }
+            if (System.getProperty('ulrtest.delay') != null) {
+                vmArg("-Dulrtest.delay=${System.getProperty('ulrtest.delay')}")
+            }
+        }
+        testClient {
+            client()
+            setConfigName('Fabric Test Client')
+            ideConfigGenerated(false)
+            runDir('runs/test-client')
+            source(sourceSets.main)
+            vmArg("-Dfabric.addMods=${layout.buildDirectory.file('test-mods/ulr-test-fixture-fabric.jar').get().asFile.absolutePath}")
+        }
+    }
+}
+
+afterEvaluate {
+    tasks.matching { it.name == 'runTestClient' }.configureEach {
+        dependsOn(tasks.named('testClientFixtureJar'))
     }
 }
 

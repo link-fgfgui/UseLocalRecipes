@@ -3,12 +3,45 @@ plugins {
     id 'net.neoforged.moddev'
 }
 
+sourceSets {
+    testServer {
+        java.srcDirs = ['src/testServer/java', '../test-harness/server-common/java']
+        resources.srcDirs = ['src/testServer/resources']
+    }
+    testFixture {
+        java.srcDirs = ['src/testFixture/java']
+        resources.srcDirs = ['src/testFixture/resources', '../test-harness/client-fixture/resources']
+    }
+}
+
+configurations {
+    testServerCompileClasspath.extendsFrom(compileClasspath)
+    testServerRuntimeClasspath {
+        extendsFrom(runtimeClasspath)
+        // Test server must NOT load JEI so XFER-* (no JEI on server) and recipe sync modes A/B/C/D are isolated.
+        exclude group: 'mezz.jei'
+    }
+    testFixtureCompileClasspath.extendsFrom(compileClasspath)
+    testFixtureRuntimeClasspath.extendsFrom(runtimeClasspath)
+}
+
 neoForge {
     version = neoforge_version
     // Automatically enable neoforge AccessTransformers if the file exists
     def at = project(':common').file('src/main/resources/META-INF/accesstransformer.cfg')
     if (at.exists()) {
         accessTransformers.from(at.absolutePath)
+    }
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
+        ulr_test_server {
+            sourceSet sourceSets.testServer
+        }
+        ulr_test_fixture {
+            sourceSet sourceSets.testFixture
+        }
     }
     runs {
         configureEach {
@@ -18,10 +51,17 @@ neoForge {
         client {
             client()
             gameDirectory = this.mkdir(this.file('runs/client'))
+            loadedMods = [neoForge.mods."${mod_id}"]
+        }
+        testClient {
+            client()
+            gameDirectory = this.mkdir(this.file('runs/test-client'))
+            loadedMods = [neoForge.mods."${mod_id}", neoForge.mods.ulr_test_fixture]
         }
         data {
             clientData()
             gameDirectory = this.mkdir(this.file('runs/data'))
+            loadedMods = [neoForge.mods."${mod_id}"]
             // DataGen can be run by - "./gradlew :neoforge:runData" in Terminal.
             // Specify the modid for data generation, where to output the resulting resource, and where to look for existing resources.
             programArguments.addAll '--mod', project.mod_id, '--all', '--output', file('src/generated/resources/').getAbsolutePath(), '--existing', file('src/main/resources/').getAbsolutePath()
@@ -30,20 +70,55 @@ neoForge {
             server()
             this.file('runs/server').createParentDirectories()
             gameDirectory = this.mkdir(this.file('runs/server'))
+            loadedMods = [neoForge.mods."${mod_id}"]
         }
-    }
-    mods {
-        "${mod_id}" {
-            sourceSet sourceSets.main
+        testServer {
+            server()
+            sourceSet = sourceSets.testServer
+            this.file('runs/test-server').createParentDirectories()
+            gameDirectory = this.mkdir(this.file('runs/test-server'))
+            loadedMods = [neoForge.mods.ulr_test_server]
+            programArgument('--nogui')
+            if (System.getProperty('ulrtest.mode') != null) {
+                systemProperty('ulrtest.mode', System.getProperty('ulrtest.mode'))
+            }
+            if (System.getProperty('ulrtest.delay') != null) {
+                systemProperty('ulrtest.delay', System.getProperty('ulrtest.delay'))
+            }
         }
     }
 }
 
 sourceSets.main.resources { srcDir 'src/generated/resources' }
 
+afterEvaluate {
+    tasks.matching { it.name == 'runTestServer' }.configureEach {
+        standardInput = System.in
+    }
+}
+
+tasks.register('testServerModJar', Jar) {
+    group = 'verification'
+    description = 'Builds the standalone test-only NeoForge server recipe-sync controller mod jar (never shipped).'
+    from(sourceSets.testServer.output)
+    archiveBaseName.set('ulr-test-server-neoforge')
+    archiveVersion.set('')
+    destinationDirectory.set(layout.buildDirectory.dir('test-mods'))
+}
+
+tasks.register('testClientFixtureJar', Jar) {
+    group = 'verification'
+    description = 'Builds the standalone test-only NeoForge client fixture mod jar (never shipped).'
+    from(sourceSets.testFixture.output)
+    archiveBaseName.set('ulr-test-fixture-neoforge')
+    archiveVersion.set('')
+    destinationDirectory.set(layout.buildDirectory.dir('test-mods'))
+}
+
 dependencies {
     // JEI is optional, only the client side recipe transfer integrates with it.
     // The sources live in the common project, so the api is needed for compilation and at runtime for testing.
+    // (Excluded from testServerRuntimeClasspath above so testServer runs without JEI.)
     compileOnly "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
     runtimeOnly "mezz.jei:jei-${minecraft_version}-neoforge:${jei_version}"
 }

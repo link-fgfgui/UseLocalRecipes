@@ -7,6 +7,7 @@ import com.example.uselocalrecipes.runtime.RecipeSyncController;
 import com.example.uselocalrecipes.mixin.ClientRecipeContainerAccessor;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -73,7 +74,8 @@ public class FabricRecipePlatform implements IRecipePlatform {
             return;
         }
 
-        List<RecipeHolder<?>> holders = List.copyOf(recipes.values());
+        List<RecipeHolder<?>> holders = new ArrayList<>(recipes.values());
+        holders.sort(Comparator.comparing(holder -> holder.id().identifier()));
         SynchronizedRecipes synchronizedRecipes = SynchronizedRecipesImpl.of(holders);
 
         // 1. Fabric API data sync: write into the current container and notify listeners.

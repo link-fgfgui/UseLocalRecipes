@@ -214,16 +214,25 @@ public final class RecipeSyncController {
 
     private static void inject() {
         LocalRecipeData data = localData.get();
-        if (data != null && !tagsApplied) {
-            data.applyPendingTags();
-            tagsApplied = true;
-        }
         RecipeMap localRecipes = data != null ? data.recipes() : RecipeMap.EMPTY;
         UseLocalRecipesConfig config = UseLocalRecipesConfig.get();
         RecipeMap merged = RecipeMerger.merge(serverRecipes, serverTypes, localRecipes, config.preferServerTypes);
         Set<RecipeType<?>> mergedTypes = RecipeMerger.typesOf(merged);
 
         int localUsed = merged.values().size() - serverRecipes.values().size();
+        if (localUsed <= 0) {
+            injected = true;
+            Constants.LOG.info("Skipping recipe injection, server already provided all {} recipes",
+                    serverRecipes.values().size());
+            logStatus(merged);
+            return;
+        }
+
+        if (data != null && !tagsApplied) {
+            data.applyPendingTags();
+            tagsApplied = true;
+        }
+
         Constants.LOG.info("Injecting {} recipes ({} from the server, {} read locally, {} type(s) owned by the server)",
                 merged.values().size(), serverRecipes.values().size(), localUsed, serverTypes.size());
 

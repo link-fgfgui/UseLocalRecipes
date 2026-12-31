@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.PackLocationInfo;
 import net.minecraft.server.packs.PackSelectionConfig;
@@ -22,7 +21,6 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RecipesReceivedEvent;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.TagsUpdatedEvent;
 import net.neoforged.neoforge.resource.ResourcePackLoader;
 import net.neoforged.neoforgespi.language.IModFileInfo;
 import net.neoforged.neoforgespi.language.IModInfo;
@@ -64,16 +62,6 @@ public class NeoForgeRecipePlatform implements IRecipePlatform {
     @Override
     public void injectRecipes(Set<RecipeType<?>> recipeTypes, RecipeMap recipes) {
         // The same event NeoForge fires for server recipes, and the one viewers listen to.
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level != null) {
-            boolean integratedServer = mc.getConnection() != null && mc.getConnection().getConnection().isMemoryConnection();
-            try {
-                // 26.2 split the event by cause, the client fires the packet one.
-                NeoForge.EVENT_BUS.post(new TagsUpdatedEvent.ClientPacketReceived(mc.level.registryAccess(), integratedServer));
-            } catch (Throwable t) {
-                Constants.LOG.warn("Failed to fire TagsUpdatedEvent", t);
-            }
-        }
         NeoForge.EVENT_BUS.post(new RecipesReceivedEvent(recipeTypes, recipes));
     }
 

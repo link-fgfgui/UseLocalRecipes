@@ -6,7 +6,7 @@
 
 > **English description is placed first, followed by Chinese (中文说明见下文).**
 >
-> **开发计划与实机测试 / Development plan and in-game tests:** [docs/NEXT_PLAN.md](docs/NEXT_PLAN.md)
+> **开发与测试文档 / Development & Testing Guide:** [docs/TESTING.md](docs/TESTING.md)
 
 ---
 
